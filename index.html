@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tebak Gambar Seru</title>
+    <!-- Menggunakan Font Google: Poppins untuk tampilan modern -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* --- VARIABEL CSS & RESET --- */
+        :root {
+            --primary: #6C63FF;
+            --secondary: #2F2E41;
+            --accent: #FF6584;
+            --success: #00C851;
+            --danger: #ff4444;
+            --bg-body: #f0f2f5;
+            --card-bg: #ffffff;
+            --text-main: #333333;
+            --text-light: #666666;
+            --radius: 16px;
+            --shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Poppins', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: var(--bg-body);
+            background-image: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        /* --- CONTAINER UTAMA (CARD) --- */
+        .game-container {
+            background: var(--card-bg);
+            width: 100%;
+            max-width: 480px; /* Ukuran ideal untuk Mobile & Desktop */
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            overflow: hidden;
+            position: relative;
+            min-height: 600px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* --- HEADER & STATS --- */
+        header {
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.9);
+            border-bottom: 1px solid #eee;
+            z-index: 10;
+        }
+
+        .stat-box {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        .score-display { color: var(--primary); }
+        .lives-display { color: var(--accent); }
+
+        /* --- LAYAR (SCREENS) --- */
+        .screen {
+            flex: 1;
+            padding: 20px;
+            display: none; /* Disembunyikan secara default */
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            animation: fadeIn 0.5s ease;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        /* --- LAYAR START --- */
+        .hero-img {
+            width: 80%;
+            max-width: 250px;
+            margin-bottom: 20px;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        h1 {
+            color: var(--secondary);
+            margin-bottom: 10px;
+            line-height: 1.2;
+        }
+
+        p.desc {
+            color: var(--text-light);
+            margin-bottom: 30px;
+            font-size: 0.9rem;
+        }
+
+        /* --- LAYAR GAME --- */
+        .progress-container {
+            width: 100%;
+            height: 6px;
+            background: #eee;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: var(--primary);
+            width: 0%;
+            transition: width 0.4s ease;
+        }
+
+        .image-frame {
+            width: 100%;
+            height: 250px;
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 20px;
+            position: relative;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        .image-frame img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.3s;
+        }
+
+        .image-frame:hover img {
+            transform: scale(1.05);
+        }
+
+        .question-text {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 25px;
+            color: var(--text-main);
+        }
+
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            width: 100%;
+        }
+
+        /* --- TOMBOL --- */
+        .btn {
+            padding: 14px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+            width: 100%;
+            box-shadow: 0 4px 15px rgba(108, 99, 255, 0.3);
+        }
+
+        .btn-primary:active { transform: scale(0.98); }
+
+        .btn-option {
+            background: white;
+            border: 2px solid #eee;
+            color: var(--text-main);
+        }
+
+        .btn-option:hover {
+            border-color: var(--primary);
+            background: #f8f9fa;
+        }
+
+        /* State Tombol Jawaban */
+        .btn-option.correct {
+            background: var(--success) !important;
+            border-color: var(--success) !important;
+            color: white !important;
+        }
+
+        .btn-option.wrong {
+            background: var(--danger) !important;
+            border-color: var(--danger) !important;
+            color: white !important;
+            animation: shake 0.4s ease;
+        }
+
+        /* Disable tombol setelah memilih */
+        .options-grid.disabled .btn-option {
+            pointer-events: none;
+            opacity: 0.7;
+        }
+        
+        /* Highlight jawaban benar jika user salah */
+        .options-grid.disabled .btn-option.correct-reveal {
+            background: var(--success);
+            color: white;
+            opacity: 1;
+        }
+
+        /* --- LAYAR RESULT --- */
+        .result-score {
+            font-size: 3rem;
+            font-weight: 700;
+            color: var(--primary);
+            margin: 10px 0;
+        }
+
+        /* --- ANIMASI --- */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-5px); }
+            40% { transform: translateX(5px); }
+            60% { transform: translateX(-5px); }
+            80% { transform: translateX(5px); }
+        }
+
+        /* --- RESPONSIVE MEDIA QUERIES --- */
+        @media (max-width: 400px) {
+            .options-grid {
+                grid-template-columns: 1fr; /* Stack tombol pada layar sangat kecil */
+            }
+            .image-frame {
+                height: 200px;
+            }
+            h1 { font-size: 1.5rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <!-- HEADER: Skor & Nyawa -->
+        <header>
+            <div class="stat-box">
+                <span>⭐ Skor:</span>
+                <span id="score" class="score-display">0</span>
+            </div>
+            <div class="stat-box">
+                <span>❤️ Nyawa:</span>
+                <span id="lives" class="lives-display">3</span>
+            </div>
+        </header>
+
+        <!-- LAYAR 1: START SCREEN -->
+        <main id="start-screen" class="screen active">
+            <img src="https://images.unsplash.com/photo-1511512578047-dfb367046420?w=400&auto=format&fit=crop" alt="Game Logo" class="hero-img" style="border-radius: 50%; width: 150px; height: 150px; object-fit: cover;">
+            <h1>Tebak Gambar<br>Seru!</h1>
+            <p class="desc">Uji pengetahuan visualmu. Berapa banyak gambar yang bisa kamu tebak tanpa kehabisan nyawa?</p>
+            <button class="btn btn-primary" onclick="game.start()">Mulai Main</button>
+        </main>
+
+        <!-- LAYAR 2: GAME SCREEN -->
+        <main id="game-screen" class="screen">
+            <div class="progress-container">
+                <div id="progress-bar" class="progress-bar"></div>
+            </div>
+
+            <div class="image-frame">
+                <img id="question-image" src="" alt="Tebak gambar ini">
+            </div>
+
+            <h2 class="question-text" id="question-text">Apa nama benda ini?</h2>
+
+            <div id="options-container" class="options-grid">
+                <!-- Tombol opsi akan digenerate oleh JS -->
+            </div>
+        </main>
+
+        <!-- LAYAR 3: RESULT SCREEN -->
+        <main id="result-screen" class="screen">
+            <div id="result-icon" style="font-size: 4rem; margin-bottom: 10px;">🏆</div>
+            <h2 id="result-title">Permainan Selesai!</h2>
+            <p>Skor Akhir Kamu:</p>
+            <div id="final-score" class="result-score">0</div>
+            <p id="result-message" style="margin-bottom: 30px; color: var(--text-light);">Hebat sekali!</p>
+            
+            <button class="btn btn-primary" onclick="game.start()">Main Lagi</button>
+        </main>
+    </div>
+
+    <script>
+        /**
+         * DATA PERTANYAAN
+         * Menggunakan gambar dari Unsplash untuk kualitas tinggi.
+         */
+        const questionsData = [
+            {
+                id: 1,
+                image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop", // Salad/Makanan
+                question: "Makanan apakah ini?",
+                options: ["Pizza", "Salad", "Burger", "Sate"],
+                answer: 1 // Index dari options (Salad)
+            },
+            {
+                id: 2,
+                image: "https://images.unsplash.com/photo-1517849845537-4d257902454a?w=600&auto=format&fit=crop", // Anjing
+                question: "Hewan apakah ini?",
+                options: ["Kucing", "Anjing", "Serigala", "Rubah"],
+                answer: 1
+            },
+            {
+                id: 3,
+                image: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=600&auto=format&fit=crop", // Headphone
+                question: "Benda elektronik apa ini?",
+                options: ["Speaker", "Mouse", "Headphone", "Mic"],
+                answer: 2
+            },
+            {
+                id: 4,
+                image: "https://images.unsplash.com/photo-1502082553048-f009c37129b9?w=600&auto=format&fit=crop", // Pohon
+                question: "Objek alam apakah ini?",
+                options: ["Pohon", "Rumput", "Bunga", "Gunung"],
+                answer: 0
+            },
+            {
+                id: 5,
+                image: "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=600&auto=format&fit=crop", // Pizza
+                question: "Masakan dari negara mana ini?",
+                options: ["Jepang", "Indonesia", "Italia", "Meksiko"],
+                answer: 2
+            },
+            {
+                id: 6,
+                image: "https://images.unsplash.com/photo-1453728013993-6d66e9c9123a?w=600&auto=format&fit=crop", // Lensa Kamera
+                question: "Alat apakah ini?",
+                options: ["Teleskop", "Lensa Kamera", "Mikroskop", "Kacamata"],
+                answer: 1
+            },
+            {
+                id: 7,
+                image: "https://images.unsplash.com/photo-1550258987-190a2d41a8ba?w=600&auto=format&fit=crop", // Nanas
+                question: "Buah apakah ini?",
+                options: ["Apel", "Nanas", "Jeruk", "Durian"],
+                answer: 1
+            }
+        ];
+
+        /**
+         * LOGIKA GAME
+         * Menggunakan pola objek (Game Controller) untuk manajemen state yang rapi.
+         */
+        const game = {
+            score: 0,
+            lives: 3,
+            currentIndex: 0,
+            maxLives: 3,
+            isProcessing: false, // Mencegah klik ganda
+            
+            // Elemen DOM
+            elScore: document.getElementById('score'),
+            elLives: document.getElementById('lives'),
+            elImg: document.getElementById('question-image'),
+            elQuestion: document.getElementById('question-text'),
+            elOptions: document.getElementById('options-container'),
+            elProgressBar: document.getElementById('progress-bar'),
+            
+            // Screens
+            screens: {
+                start: document.getElementById('start-screen'),
+                game: document.getElementById('game-screen'),
+                result: document.getElementById('result-screen')
+            },
+
+            // Inisialisasi Game
+            start: function() {
+                this.score = 0;
+                this.lives = this.maxLives;
+                this.currentIndex = 0;
+                
+                // Acak urutan soal agar tidak bosan
+                this.shuffledQuestions = [...questionsData].sort(() => Math.random() - 0.5);
+
+                this.updateStats();
+                this.switchScreen('game');
+                this.loadQuestion();
+            },
+
+            // Pindah Layar (Navigasi SPA)
+            switchScreen: function(screenName) {
+                Object.values(this.screens).forEach(el => el.classList.remove('active'));
+                this.screens[screenName].classList.add('active');
+            },
+
+            // Update Tampilan Skor & Nyawa
+            updateStats: function() {
+                this.elScore.textContent = this.score;
+                this.elLives.textContent = "❤️".repeat(this.lives);
+                
+                // Update Progress Bar
+                const progress = ((this.currentIndex) / this.shuffledQuestions.length) * 100;
+                this.elProgressBar.style.width = `${progress}%`;
+            },
+
+            // Memuat Soal Baru
+            loadQuestion: function() {
+                if (this.currentIndex >= this.shuffledQuestions.length) {
+                    this.endGame(true); // Menang semua soal
+                    return;
+                }
+
+                this.isProcessing = false;
+                const currentQ = this.shuffledQuestions[this.currentIndex];
+                
+                // Set Gambar & Teks
+                this.elImg.src = currentQ.image;
+                this.elQuestion.textContent = currentQ.question;
+
+                // Reset Opsi
+                this.elOptions.innerHTML = '';
+                this.elOptions.classList.remove('disabled');
+
+                // Generate Tombol Opsi
+                currentQ.options.forEach((opt, index) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'btn btn-option';
+                    btn.textContent = opt;
+                    btn.onclick = () => this.checkAnswer(index, btn);
+                    this.elOptions.appendChild(btn);
+                });
+
+                this.updateStats();
+            },
+
+            // Cek Jawaban
+            checkAnswer: function(selectedIndex, btnElement) {
+                if (this.isProcessing) return;
+                this.isProcessing = true;
+
+                const currentQ = this.shuffledQuestions[this.currentIndex];
+                const isCorrect = selectedIndex === currentQ.answer;
+                
+                // Disable klik lain
+                this.elOptions.classList.add('disabled');
+
+                if (isCorrect) {
+                    // Logika Benar
+                    btnElement.classList.add('correct');
+                    this.score += 10;
+                } else {
+                    // Logika Salah
+                    btnElement.classList.add('wrong');
+                    this.lives--;
+                    
+                    // Beri tahu mana yang benar
+                    const buttons = this.elOptions.querySelectorAll('button');
+                    buttons[currentQ.answer].classList.add('correct-reveal');
+
+                    if (this.lives <= 0) {
+                        setTimeout(() => this.endGame(false), 1000);
+                        return;
+                    }
+                }
+
+                this.updateStats();
+
+                // Pindah soal setelah delay 1 detik
+                setTimeout(() => {
+                    this.currentIndex++;
+                    this.loadQuestion();
+                }, 1200);
+            },
+
+            // Game Selesai
+            endGame: function(isWin) {
+                const finalScoreEl = document.getElementById('final-score');
+                const messageEl = document.getElementById('result-message');
+                const titleEl = document.getElementById('result-title');
+                const iconEl = document.getElementById('result-icon');
+
+                finalScoreEl.textContent = this.score;
+                
+                if (this.lives <= 0) {
+                    titleEl.textContent = "Game Over!";
+                    iconEl.textContent = "💀";
+                    messageEl.textContent = "Jangan menyerah, coba lagi ya!";
+                } else if (isWin) {
+                    titleEl.textContent = "Luar Biasa!";
+                    iconEl.textContent = "🎉";
+                    messageEl.textContent = "Kamu berhasil menjawab semua soal!";
+                } else {
+                    titleEl.textContent = "Selesai!";
+                    iconEl.textContent = "🏁";
+                    messageEl.textContent = "Usaha yang bagus!";
+                }
+
+                this.switchScreen('result');
+            }
+        };
+
+        // Mulai logika saat halaman load (opsional, tapi kita trigger via tombol Start)
+        // console.log("Game siap dimainkan!");
+    </script>
+</body>
+</html>
